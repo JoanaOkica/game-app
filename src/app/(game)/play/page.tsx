@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { api, ApiClientError } from "@/lib/api/client";
 import { useMe } from "@/lib/api/hooks";
 import { MEADOW_DASH_KEY } from "@/lib/game/minigames/meadow-dash";
+import { TURMAC_ROLL_KEY } from "@/lib/game/minigames/turmac-roll";
 import type { MinigameEvent } from "@/lib/game/minigames/types";
 
 const SPECIES_EMOJI: Record<string, string> = {
@@ -18,6 +19,50 @@ const SPECIES_EMOJI: Record<string, string> = {
   dog: "🐶",
   cat: "🐱",
 };
+
+interface GameHandle {
+  destroy: () => void;
+}
+
+interface GameDef {
+  key: string;
+  name: string;
+  emoji: string;
+  tagline: string;
+  instructions: string;
+  playHint: string;
+  maxReward: number;
+  load: () => Promise<
+    (
+      parent: HTMLElement,
+      petEmoji: string,
+      callbacks: { onGameOver: (events: MinigameEvent[]) => void }
+    ) => GameHandle
+  >;
+}
+
+const GAMES: GameDef[] = [
+  {
+    key: MEADOW_DASH_KEY,
+    name: "Meadow Dash",
+    emoji: "🏃",
+    tagline: "Jump over obstacles — every one you clear earns coins.",
+    instructions: "Tap the game or press",
+    playHint: "Run ends when you hit an obstacle. Good luck!",
+    maxReward: 40,
+    load: () => import("@/minigame/meadow-dash").then((m) => m.createMeadowDash),
+  },
+  {
+    key: TURMAC_ROLL_KEY,
+    name: "Turmac Roll",
+    emoji: "🏔️",
+    tagline: "Switch lanes to grab snowflakes and dodge trees on the way down.",
+    instructions: "Tap the top/bottom half or press",
+    playHint: "Three hits and it's a wipeout — good luck!",
+    maxReward: 35,
+    load: () => import("@/minigame/turmac-roll").then((m) => m.createTurmacRoll),
+  },
+];
 
 type Phase =
   | { name: "idle" }
@@ -30,10 +75,13 @@ type Phase =
 export default function PlayPage() {
   const { data } = useMe();
   const queryClient = useQueryClient();
+  const [gameKey, setGameKey] = useState(GAMES[0].key);
   const [phase, setPhase] = useState<Phase>({ name: "idle" });
   const containerRef = useRef<HTMLDivElement>(null);
-  const gameRef = useRef<{ destroy: () => void } | null>(null);
+  const gameRef = useRef<GameHandle | null>(null);
   const runIdRef = useRef<string | null>(null);
+
+  const game = GAMES.find((g) => g.key === gameKey)!;
 
   const teardown = useCallback(() => {
     gameRef.current?.destroy();
@@ -41,6 +89,15 @@ export default function PlayPage() {
   }, []);
 
   useEffect(() => teardown, [teardown]);
+
+  const switchGame = useCallback(
+    (key: string) => {
+      teardown();
+      setGameKey(key);
+      setPhase({ name: "idle" });
+    },
+    [teardown]
+  );
 
   const submitRun = useCallback(
     async (events: MinigameEvent[]) => {
@@ -65,13 +122,13 @@ export default function PlayPage() {
   const startGame = useCallback(async () => {
     setPhase({ name: "starting" });
     try {
-      const { runId } = await api.minigameStart(MEADOW_DASH_KEY);
+      const { runId } = await api.minigameStart(game.key);
       runIdRef.current = runId;
-      // Phaser is heavy — load it only when a run actually starts.
-      const { createMeadowDash } = await import("@/minigame/meadow-dash");
+      // Phaser is heavy — load only the chosen game's scene when a run starts.
+      const create = await game.load();
       if (!containerRef.current) return;
       containerRef.current.innerHTML = "";
-      gameRef.current = createMeadowDash(
+      gameRef.current = create(
         containerRef.current,
         SPECIES_EMOJI[data?.pet?.species ?? ""] ?? "🐾",
         { onGameOver: (events) => void submitRun(events) }
@@ -83,14 +140,45 @@ export default function PlayPage() {
         error instanceof ApiClientError ? error.message : "Could not start the game."
       );
     }
-  }, [data?.pet?.species, submitRun]);
+  }, [game, data?.pet?.species, submitRun]);
+
+  const playing = phase.name === "playing" || phase.name === "starting" || phase.name === "submitting";
 
   return (
     <main className="mx-auto max-w-4xl px-4 pb-28 pt-8 md:pb-12">
-      <h1 className="mb-2 text-4xl font-bold">Meadow Dash 🎮</h1>
-      <p className="mb-6 text-lg text-ink-700">
-        Jump over obstacles — every one you clear earns coins. Tap the game or
-        press <kbd className="rounded bg-cream-200 px-1.5">space</kbd> to jump.
+      <h1 className="mb-2 text-4xl font-bold">Minigames 🎮</h1>
+      <p className="mb-4 text-lg text-ink-700">
+        Coins are checked and granted by the server — the client never decides your reward.
+      </p>
+
+      <div role="tablist" aria-label="Choose a minigame" className="mb-6 flex flex-wrap gap-2">
+        {GAMES.map((g) => (
+          <button
+            key={g.key}
+            role="tab"
+            aria-selected={g.key === gameKey}
+            disabled={playing}
+            onClick={() => switchGame(g.key)}
+            className={`cursor-pointer rounded-full border-2 px-4 py-2 font-display font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+              g.key === gameKey
+                ? "border-peach-400 bg-peach-100 text-peach-600"
+                : "border-cream-200 bg-white/70 text-ink-700 hover:border-peach-300"
+            }`}
+          >
+            <span aria-hidden>{g.emoji}</span> {g.name}
+          </button>
+        ))}
+      </div>
+
+      <h2 className="mb-1 text-2xl font-bold">
+        {game.emoji} {game.name}
+      </h2>
+      <p className="mb-6 text-ink-700">
+        {game.tagline} {game.instructions}{" "}
+        <kbd className="rounded bg-cream-200 px-1.5">
+          {game.key === TURMAC_ROLL_KEY ? "↑ / ↓" : "space"}
+        </kbd>
+        .
       </p>
 
       <Card>
@@ -98,7 +186,7 @@ export default function PlayPage() {
           <div
             ref={containerRef}
             className="mx-auto aspect-[40/21] w-full max-w-[800px] overflow-hidden rounded-2xl bg-sky-100"
-            aria-label="Meadow Dash game area"
+            aria-label={`${game.name} game area`}
           />
 
           <div className="mt-5 text-center">
@@ -119,7 +207,7 @@ export default function PlayPage() {
                   </p>
                 )}
                 <Button size="lg" onClick={startGame}>
-                  {phase.name === "idle" ? "Start running!" : "Run again"}
+                  {phase.name === "idle" ? "Start!" : "Play again"}
                 </Button>
               </>
             )}
@@ -127,15 +215,13 @@ export default function PlayPage() {
             {phase.name === "submitting" && (
               <p className="font-display text-ink-500">Counting your coins...</p>
             )}
-            {phase.name === "playing" && (
-              <p className="text-sm text-ink-500">Run ends when you hit an obstacle. Good luck!</p>
-            )}
+            {phase.name === "playing" && <p className="text-sm text-ink-500">{game.playHint}</p>}
           </div>
         </CardContent>
       </Card>
 
       <p className="mt-4 text-center text-xs text-ink-300">
-        Rewards are checked and granted by the server — up to 🪙 40 per run.
+        Rewards are checked and granted by the server — up to 🪙 {game.maxReward} per run.
       </p>
     </main>
   );

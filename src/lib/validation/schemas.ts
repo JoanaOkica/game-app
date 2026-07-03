@@ -80,7 +80,9 @@ export const minigameStartSchema = z
 export const minigameEventSchema = z
   .object({
     t: z.number().int().min(0).max(30 * 60 * 1000), // ≤30min run
-    type: z.enum(["jump", "cleared", "hit"]),
+    // Union of event types across every registered minigame; each
+    // validator only recognizes its own subset (see src/lib/game/minigames).
+    type: z.enum(["jump", "cleared", "hit", "collect", "wipeout"]),
   })
   .strict();
 

@@ -10,12 +10,16 @@ table so the loop stays balanced.
 | --- | --- | --- |
 | Starting balance | 150, once | — |
 | Meadow Dash | 2 / obstacle cleared, max 40 / run | 12 runs/hour (rate limit) |
+| Turmac Roll | 1 / snowflake collected, max 35 / run | 12 runs/hour (rate limit) |
 
-A casual player clears ~8-12 obstacles per run → **~15-25 coins per run**.
-The theoretical daily maximum (perfect play, hitting the rate limit all day)
-is 12 × 24 × 40 = 11,520, but the anomaly monitor flags anything above
-**600/day** for manual review — more than triple what an enthusiastic honest
-player earns in a heavy day (~8 runs ≈ 160 coins).
+Both minigames share the same `reward` rate-limit category, so a player
+alternating between them doesn't get a bigger faucet than sticking to one —
+the cap is per-account, not per-game. A casual player clears ~8-12
+obstacles or collects ~10-15 snowflakes per run → **~15-25 coins per run**
+either way, by design. The theoretical daily maximum (perfect play, hitting
+the rate limit all day) is 12 × 24 × 40 = 11,520, but the anomaly monitor
+flags anything above **600/day** for manual review — more than triple what
+an enthusiastic honest player earns in a heavy day (~8 runs ≈ 160 coins).
 
 ## Sinks (coins out)
 
@@ -47,5 +51,8 @@ runaway inflation because earnings are capped and food is consumed.
 - All coin changes go through `adjust_coins_with_ledger` (append-only
   ledger + balance in one transaction; balance can never go negative).
 - Rewards are computed server-side from raw events
-  (`src/lib/game/minigames/`), never accepted from the client.
+  (`src/lib/game/minigames/`), never accepted from the client. Adding a
+  minigame means writing one validator and registering it
+  (`src/lib/game/minigames/registry.ts`) — no other reward-path code
+  changes, by design.
 - One reward per minigame run, ever (run id doubles as idempotency key).
