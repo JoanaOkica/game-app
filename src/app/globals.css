@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+/*
+ * Design system — warm, cute, playful.
+ * Palette: soft cream base, peach/coral primary, meadow green accent,
+ * warm brown ink. Defined once here; components use the tokens.
+ */
+@theme {
+  --color-cream-50: #fdf9f0;
+  --color-cream-100: #faf3e3;
+  --color-cream-200: #f5e8cc;
+
+  --color-peach-100: #ffe4d1;
+  --color-peach-200: #ffc9a8;
+  --color-peach-300: #ffab7d;
+  --color-peach-400: #ff8a50;
+  --color-peach-500: #f76b2d;
+  --color-peach-600: #d9531c;
+
+  --color-meadow-100: #e3f3d9;
+  --color-meadow-300: #a8d98a;
+  --color-meadow-500: #6cb34d;
+  --color-meadow-700: #4a8332;
+
+  --color-sky-100: #dceff7;
+  --color-sky-300: #a3d5ec;
+  --color-sky-500: #5eb0d6;
+
+  --color-berry-300: #d9a8e8;
+  --color-berry-500: #a45cc4;
+
+  --color-ink-900: #4a3728;
+  --color-ink-700: #6b543f;
+  --color-ink-500: #8f7460;
+  --color-ink-300: #c4b3a4;
+
+  --color-danger-500: #e05252;
+  --color-gold-400: #f5c542;
+
+  --font-display: var(--font-display), "Baloo 2", ui-rounded, sans-serif;
+  --font-body: var(--font-body), "Nunito", ui-sans-serif, sans-serif;
+
+  --radius-blob: 1.5rem;
+
+  --shadow-soft: 0 4px 20px rgba(74, 55, 40, 0.08);
+  --shadow-pop: 0 6px 0 rgba(74, 55, 40, 0.12);
+}
+
+body {
+  background-color: var(--color-cream-50);
+  color: var(--color-ink-900);
+  font-family: var(--font-body);
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+}
+
+/* Gentle idle bob for pet sprites */
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.animate-bob {
+  animation: bob 2.4s ease-in-out infinite;
+}
+
+@keyframes drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.animate-drift {
+  animation: drift 60s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-bob, .animate-drift {
+    animation: none;
+  }
+}

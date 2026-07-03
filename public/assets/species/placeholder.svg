@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <circle cx="100" cy="100" r="95" fill="#faf3e3"/>
+  <ellipse cx="100" cy="115" rx="55" ry="50" fill="#c4b3a4"/>
+  <circle cx="100" cy="70" r="38" fill="#c4b3a4"/>
+  <circle cx="88" cy="65" r="6" fill="#4a3728"/>
+  <circle cx="112" cy="65" r="6" fill="#4a3728"/>
+  <path d="M92 82 Q100 90 108 82" stroke="#4a3728" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <text x="100" y="185" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#8f7460">art coming soon</text>
+</svg>
