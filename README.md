@@ -67,10 +67,16 @@ Other commands:
 
 ```bash
 pnpm test          # unit tests (economy, decay, reward validation, schemas)
+pnpm test:e2e      # Playwright smoke tests (public pages, auth gate, CSRF) —
+                   #   needs no Supabase credentials; run `pnpm build` first
 pnpm lint          # eslint
 pnpm build         # production build
 node scripts/burst-test.mjs  # rate-limit sanity check against a dev server
 ```
+
+CI (GitHub Actions) runs lint, unit tests, build, the E2E smoke suite and a
+dependency audit on every push and pull request — no repository secrets
+required.
 
 ## Security posture (open-source friendly)
 
