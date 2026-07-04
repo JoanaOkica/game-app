@@ -36,7 +36,8 @@ interface GameDef {
     (
       parent: HTMLElement,
       petEmoji: string,
-      callbacks: { onGameOver: (events: MinigameEvent[]) => void }
+      callbacks: { onGameOver: (events: MinigameEvent[]) => void },
+      species?: string
     ) => GameHandle
   >;
 }
@@ -131,7 +132,8 @@ export default function PlayPage() {
       gameRef.current = create(
         containerRef.current,
         SPECIES_EMOJI[data?.pet?.species ?? ""] ?? "🐾",
-        { onGameOver: (events) => void submitRun(events) }
+        { onGameOver: (events) => void submitRun(events) },
+        data?.pet?.species
       );
       setPhase({ name: "playing", runId });
     } catch (error) {
@@ -185,7 +187,7 @@ export default function PlayPage() {
         <CardContent className="pt-5">
           <div
             ref={containerRef}
-            className="mx-auto aspect-[40/21] w-full max-w-[800px] overflow-hidden rounded-2xl bg-sky-100"
+            className="relative mx-auto aspect-[40/21] w-full max-w-[800px] overflow-hidden rounded-2xl bg-sky-100"
             aria-label={`${game.name} game area`}
           />
 

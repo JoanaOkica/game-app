@@ -4,9 +4,16 @@
  * timestamps); it never computes coins. The server's validator does that.
  *
  * Controls: tap/click anywhere, or Space / ArrowUp — mobile-first.
+ *
+ * When the player's species has a 3D model (see src/lib/pet3d), a running
+ * 3D pet is layered over the 2D scene in place of the flat emoji sprite —
+ * same physics and collision, just a richer visual on top. Species without
+ * a 3D model yet keep the emoji sprite unchanged.
  */
 import * as Phaser from "phaser";
 import type { MinigameEvent } from "@/lib/game/minigames/types";
+import { hasPet3D, buildPet3D, type Pet3DModel } from "@/lib/pet3d/registry";
+import { createPet3DOverlay, type Pet3DOverlay } from "@/lib/pet3d/overlay";
 
 export interface MeadowDashCallbacks {
   /** Fired once when the run ends, with the full ordered event log. */
@@ -21,6 +28,8 @@ const SPEED_GAIN = 6; // px/s per second survived
 /** Keep spawn spacing above the server validator's 900ms plausibility floor. */
 const MIN_SPAWN_MS = 1_200;
 const MAX_SPAWN_MS = 2_000;
+/** Distance per full stride, tuned so the leg cycle reads as a run, not a jog. */
+const RUN_STRIDE_PX = 90;
 
 class DashScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Text & { body: Phaser.Physics.Arcade.Body };
@@ -32,8 +41,14 @@ class DashScene extends Phaser.Scene {
   private nextSpawnAt = 0;
   private scoreText!: Phaser.GameObjects.Text;
 
+  private pet3dOverlay: Pet3DOverlay | null = null;
+  private pet3dModel: Pet3DModel | null = null;
+  private runDistance = 0;
+
   constructor(
     private petEmoji: string,
+    private species: string,
+    private parentEl: HTMLElement,
     private callbacks: MeadowDashCallbacks
   ) {
     super("dash");
@@ -83,6 +98,19 @@ class DashScene extends Phaser.Scene {
     this.input.keyboard?.on("keydown-UP", () => this.jump());
 
     this.nextSpawnAt = this.time.now + 1200;
+
+    if (hasPet3D(this.species)) void this.setupPet3D();
+  }
+
+  private async setupPet3D() {
+    const model = await buildPet3D(this.species);
+    if (!this.scene.isActive() || !model) return;
+    this.player.setAlpha(0); // keep the emoji as the invisible physics driver
+    const overlay = createPet3DOverlay(this.parentEl, WIDTH, HEIGHT, 85);
+    overlay.add(model.group);
+    model.setPose(0); // standing/running — never a ball here
+    this.pet3dOverlay = overlay;
+    this.pet3dModel = model;
   }
 
   private now(): number {
@@ -114,6 +142,8 @@ class DashScene extends Phaser.Scene {
     this.events_.push({ t: this.now(), type: "hit" });
     this.physics.pause();
     this.cameras.main.shake(200, 0.01);
+    this.pet3dOverlay?.destroy();
+    this.pet3dOverlay = null;
     this.callbacks.onGameOver(this.events_, this.cleared);
   }
 
@@ -140,13 +170,21 @@ class DashScene extends Phaser.Scene {
       }
       if (child.x < -60) child.destroy();
     }
+
+    if (this.pet3dModel && this.pet3dOverlay) {
+      this.runDistance += (speed * delta) / 1000;
+      this.pet3dModel.setRunPhase((this.runDistance / RUN_STRIDE_PX) * Math.PI * 2);
+      this.pet3dOverlay.setSubjectPosition(this.pet3dModel.group, this.player.x, this.player.y);
+      this.pet3dOverlay.render();
+    }
   }
 }
 
 export function createMeadowDash(
   parent: HTMLElement,
   petEmoji: string,
-  callbacks: MeadowDashCallbacks
+  callbacks: MeadowDashCallbacks,
+  species = ""
 ): { destroy: () => void } {
   const game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -159,7 +197,7 @@ export function createMeadowDash(
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
-    scene: new DashScene(petEmoji, callbacks),
+    scene: new DashScene(petEmoji, species, parent, callbacks),
   });
   return { destroy: () => game.destroy(true) };
 }

@@ -7,9 +7,16 @@
  *
  * Controls: tap the top/bottom half of the game, or ArrowUp/ArrowDown /
  * W/S — mobile-first, no drag required.
+ *
+ * When the player's species has a 3D model (see src/lib/pet3d), the pet is
+ * rendered fully tucked into ball form and physically spins as it rolls,
+ * layered over the 2D scene in place of the flat emoji. Species without a
+ * 3D model yet keep the emoji ball unchanged.
  */
 import * as Phaser from "phaser";
 import type { MinigameEvent } from "@/lib/game/minigames/types";
+import { hasPet3D, buildPet3D, type Pet3DModel } from "@/lib/pet3d/registry";
+import { createPet3DOverlay, type Pet3DOverlay } from "@/lib/pet3d/overlay";
 
 export interface TurmacRollCallbacks {
   onGameOver: (events: MinigameEvent[], collected: number) => void;
@@ -23,6 +30,8 @@ const SPEED_GAIN = 5;
 const MIN_SPAWN_MS = 550;
 const MAX_SPAWN_MS = 950;
 const MAX_HITS = 3;
+/** Approximate ball radius in scene pixels, for a physically plausible spin rate. */
+const BALL_RADIUS_PX = 70;
 
 interface Entity extends Phaser.GameObjects.Text {
   lane: number;
@@ -43,8 +52,14 @@ class TurmacRollScene extends Phaser.Scene {
   private hudText!: Phaser.GameObjects.Text;
   private heartsText!: Phaser.GameObjects.Text;
 
+  private pet3dOverlay: Pet3DOverlay | null = null;
+  private pet3dModel: Pet3DModel | null = null;
+  private rollAngle = 0;
+
   constructor(
     private petEmoji: string,
+    private species: string,
+    private parentEl: HTMLElement,
     private callbacks: TurmacRollCallbacks
   ) {
     super("turmac-roll");
@@ -98,6 +113,19 @@ class TurmacRollScene extends Phaser.Scene {
     this.input.keyboard?.on("keydown-S", () => this.switchLane(1));
 
     this.nextSpawnAt = this.time.now + 600;
+
+    if (hasPet3D(this.species)) void this.setupPet3D();
+  }
+
+  private async setupPet3D() {
+    const model = await buildPet3D(this.species);
+    if (!this.scene.isActive() || !model) return;
+    this.ball.setAlpha(0); // keep the emoji as the invisible lane-position driver
+    const overlay = createPet3DOverlay(this.parentEl, WIDTH, HEIGHT, 80);
+    overlay.add(model.group);
+    model.setPose(1); // fully tucked — this game IS the ball
+    this.pet3dOverlay = overlay;
+    this.pet3dModel = model;
   }
 
   private now(): number {
@@ -129,6 +157,8 @@ class TurmacRollScene extends Phaser.Scene {
     this.alive = false;
     this.events_.push({ t: this.now(), type: "wipeout" });
     this.cameras.main.shake(220, 0.012);
+    this.pet3dOverlay?.destroy();
+    this.pet3dOverlay = null;
     this.callbacks.onGameOver(this.events_, this.collected);
   }
 
@@ -165,13 +195,23 @@ class TurmacRollScene extends Phaser.Scene {
       if (e.x < -40) e.destroy();
     }
     this.entities = this.entities.filter((e) => e.active);
+
+    if (this.pet3dModel && this.pet3dOverlay) {
+      // The world scrolls past a screen-stationary ball, so "rolling" is
+      // spin-in-place — same convention as Meadow Dash's run-in-place dog.
+      this.rollAngle -= (speed * delta) / 1000 / BALL_RADIUS_PX;
+      this.pet3dModel.setRoll(this.rollAngle);
+      this.pet3dOverlay.setSubjectPosition(this.pet3dModel.group, this.ball.x, this.ball.y);
+      this.pet3dOverlay.render();
+    }
   }
 }
 
 export function createTurmacRoll(
   parent: HTMLElement,
   petEmoji: string,
-  callbacks: TurmacRollCallbacks
+  callbacks: TurmacRollCallbacks,
+  species = ""
 ): { destroy: () => void } {
   const game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -180,7 +220,7 @@ export function createTurmacRoll(
     height: HEIGHT,
     transparent: false,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: new TurmacRollScene(petEmoji, callbacks),
+    scene: new TurmacRollScene(petEmoji, species, parent, callbacks),
   });
   return { destroy: () => game.destroy(true) };
 }

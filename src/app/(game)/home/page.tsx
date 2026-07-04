@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MeadowBackground } from "@/components/meadow-background";
-import { PetSprite } from "@/components/pet-sprite";
+import { PetVisual } from "@/components/pet-visual";
 import { StatBar } from "@/components/stat-bar";
 import { useFeed, useMe, usePlay } from "@/lib/api/hooks";
 import { getSpecies } from "@/lib/game/species";
@@ -89,7 +89,7 @@ export default function PetHomePage() {
           <Card className="relative overflow-hidden">
             <CardContent className="flex flex-col items-center pt-8">
               <div className="relative">
-                <PetSprite
+                <PetVisual
                   species={pet.species}
                   state={pet.mood}
                   alt={`${pet.name} the ${species?.name ?? pet.species}, looking ${pet.mood}`}
